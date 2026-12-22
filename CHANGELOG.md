@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compile. `log(x)` is the natural logarithm, as mathlex documents it. (#10)
 - `log(x, b)` with a negative argument or base returns the complex value, as `ln`
   does, instead of NaN.
+- `eval-cli` reports an array in `subst:` as an error. An empty one crashed the
+  tool and a longer one silently used its first value. (#9)
 
 ## [0.2.1] - 2026-05-02
 

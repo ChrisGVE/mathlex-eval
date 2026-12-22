@@ -134,11 +134,8 @@ fn execute_block(block: &Block) {
 
     // Parse substitutions
     let constants = match &block.subst {
-        Some(s) => match parse_dict(s) {
-            Ok(dict) => dict
-                .into_iter()
-                .map(|(k, v)| (k, scalar_to_numeric(&v)))
-                .collect::<Vec<_>>(),
+        Some(s) => match parse_subst(s) {
+            Ok(constants) => constants,
             Err(e) => {
                 eprintln!("error: subst parse failed: {}", e);
                 return;
@@ -270,11 +267,15 @@ enum Value {
     Array(Vec<f64>),
 }
 
-fn scalar_to_numeric(v: &Value) -> NumericResult {
-    match v {
-        Value::Scalar(f) => NumericResult::Real(*f),
-        Value::Array(a) => NumericResult::Real(a[0]), // for subst, take first
-    }
+/// Parse the constants of a `subst:` line. Each must be a single number.
+fn parse_subst(s: &str) -> Result<Vec<(String, NumericResult)>, String> {
+    parse_dict(s)?
+        .into_iter()
+        .map(|(name, value)| match value {
+            Value::Scalar(f) => Ok((name, NumericResult::Real(f))),
+            Value::Array(_) => Err(format!("'{name}' must be a number, not an array")),
+        })
+        .collect()
 }
 
 fn parse_value(s: &str) -> Result<(Value, usize), String> {
