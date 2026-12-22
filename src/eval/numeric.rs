@@ -28,6 +28,11 @@ impl NumericResult {
         }
     }
 
+    /// Whether the value is exactly zero, real or complex.
+    pub(crate) fn is_zero(self) -> bool {
+        self.to_complex() == Complex::new(0.0, 0.0)
+    }
+
     pub fn pow(self, exp: NumericResult) -> NumericResult {
         match (self, exp) {
             (NumericResult::Real(base), NumericResult::Real(e)) => {

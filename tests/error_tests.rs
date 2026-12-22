@@ -252,3 +252,42 @@ fn eval_per_element_error_in_iterator() {
     assert!(results[1].is_err());
     assert!(results[2].is_ok());
 }
+
+// ---------------------------------------------------------------------------
+// Zero divisors other than a plain real zero in a division
+// ---------------------------------------------------------------------------
+
+fn eval_ab(text: &str, a: EvalInput, b: EvalInput) -> Result<NumericResult, EvalError> {
+    let compiled = compile(&mathlex::parse(text).unwrap(), &HashMap::new()).unwrap();
+    eval(&compiled, HashMap::from([("a", a), ("b", b)]))
+        .unwrap()
+        .scalar()
+}
+
+#[test]
+fn division_by_complex_zero_is_an_error() {
+    let zero = EvalInput::Complex(num_complex::Complex::new(0.0, 0.0));
+    let err = eval_ab("a/b", EvalInput::Scalar(1.0), zero).unwrap_err();
+    assert!(matches!(err, EvalError::DivisionByZero), "{err:?}");
+}
+
+#[test]
+fn modulo_by_zero_is_an_error() {
+    let err = eval_ab("a % b", EvalInput::Scalar(5.0), EvalInput::Scalar(0.0)).unwrap_err();
+    assert!(matches!(err, EvalError::DivisionByZero), "{err:?}");
+}
+
+#[test]
+fn zero_divisors_in_constants_are_compile_errors() {
+    let zero = NumericResult::Complex(num_complex::Complex::new(0.0, 0.0));
+    for (text, constants) in [
+        ("5 % 0", HashMap::new()),
+        ("1/b", HashMap::from([("b", zero)])),
+    ] {
+        let err = compile(&mathlex::parse(text).unwrap(), &constants).unwrap_err();
+        assert!(
+            matches!(err, CompileError::DivisionByZero),
+            "{text}: {err:?}"
+        );
+    }
+}

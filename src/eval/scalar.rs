@@ -91,15 +91,11 @@ fn eval_binary(
     right: NumericResult,
 ) -> Result<NumericResult, EvalError> {
     match op {
+        BinaryOp::Div | BinaryOp::Mod if right.is_zero() => Err(EvalError::DivisionByZero),
         BinaryOp::Add => Ok(left + right),
         BinaryOp::Sub => Ok(left - right),
         BinaryOp::Mul => Ok(left * right),
-        BinaryOp::Div => {
-            if matches!(right, NumericResult::Real(r) if r == 0.0) {
-                return Err(EvalError::DivisionByZero);
-            }
-            Ok(left / right)
-        }
+        BinaryOp::Div => Ok(left / right),
         BinaryOp::Pow => Ok(left.pow(right)),
         BinaryOp::Mod => Ok(left.modulo(right)),
     }
