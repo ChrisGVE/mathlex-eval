@@ -25,11 +25,7 @@ pub(crate) fn dispatch(kind: BuiltinFn, args: &[NumericResult]) -> NumericResult
         BuiltinFn::Log2 => unary_promote(args, f64::log2, |c| c.ln() / 2.0_f64.ln()),
         BuiltinFn::Log10 => unary_promote(args, f64::log10, |c| c.ln() / 10.0_f64.ln()),
         // Argument order is mathlex's: log(argument, base).
-        BuiltinFn::Log => binary(
-            args,
-            |val, base| val.log(base),
-            |val, base| val.ln() / base.ln(),
-        ),
+        BuiltinFn::Log => log_with_base(args[0], args[1]),
 
         // Power / root
         BuiltinFn::Sqrt => {
@@ -168,14 +164,16 @@ fn unary_real_only(args: &[NumericResult], f: fn(f64) -> f64) -> NumericResult {
     }
 }
 
-fn binary(
-    args: &[NumericResult],
-    real_fn: fn(f64, f64) -> f64,
-    complex_fn: fn(Complex<f64>, Complex<f64>) -> Complex<f64>,
-) -> NumericResult {
-    match (args[0], args[1]) {
-        (NumericResult::Real(a), NumericResult::Real(b)) => NumericResult::Real(real_fn(a, b)),
-        (a, b) => NumericResult::Complex(complex_fn(a.to_complex(), b.to_complex())).simplify(),
+/// Logarithm of `val` in base `base`.
+///
+/// A negative real operand has a complex logarithm, so it is promoted, as `ln`
+/// does. Other real cases stay real, including the undefined `log(1, 1)`.
+fn log_with_base(val: NumericResult, base: NumericResult) -> NumericResult {
+    match (val, base) {
+        (NumericResult::Real(v), NumericResult::Real(b)) if !(v < 0.0 || b < 0.0) => {
+            NumericResult::Real(v.log(b))
+        }
+        (v, b) => NumericResult::Complex(v.to_complex().ln() / b.to_complex().ln()).simplify(),
     }
 }
 
@@ -335,6 +333,29 @@ mod tests {
         let c = r.to_complex();
         assert_abs_diff_eq!(c.re, 0.0, epsilon = 1e-15);
         assert_abs_diff_eq!(c.im, PI / 2.0 / 10.0_f64.ln(), epsilon = 1e-15);
+    }
+
+    #[test]
+    fn log_negative_argument_promotes_to_complex() {
+        // log_2(-8) = (ln 8 + i*pi) / ln 2
+        let c = dispatch(BuiltinFn::Log, &[real(-8.0), real(2.0)]).to_complex();
+        assert_abs_diff_eq!(c.re, 3.0, epsilon = 1e-12);
+        assert_abs_diff_eq!(c.im, PI / 2.0_f64.ln(), epsilon = 1e-12);
+    }
+
+    #[test]
+    fn log_negative_base_promotes_to_complex() {
+        // log_{-2}(8) * ln(-2) = ln 8
+        let c = dispatch(BuiltinFn::Log, &[real(8.0), real(-2.0)]).to_complex();
+        let back = c * Complex::new(-2.0, 0.0).ln();
+        assert_abs_diff_eq!(back.re, 8.0_f64.ln(), epsilon = 1e-12);
+        assert_abs_diff_eq!(back.im, 0.0, epsilon = 1e-12);
+    }
+
+    #[test]
+    fn log_undefined_real_case_stays_real() {
+        let r = dispatch(BuiltinFn::Log, &[real(1.0), real(1.0)]);
+        assert!(matches!(r, NumericResult::Real(v) if v.is_nan()));
     }
 
     #[test]
