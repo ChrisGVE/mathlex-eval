@@ -1,11 +1,18 @@
 use num_complex::Complex;
 
 use crate::compiler::ir::BuiltinFn;
+use crate::error::MathError;
 use crate::eval::numeric::NumericResult;
 
 /// Dispatch a built-in function call on the given arguments.
-pub(crate) fn dispatch(kind: BuiltinFn, args: &[NumericResult]) -> NumericResult {
-    match kind {
+///
+/// What each function does with complex numbers, and why, is documented with
+/// references in `docs/complex-numbers.md`.
+pub(crate) fn dispatch(
+    kind: BuiltinFn,
+    args: &[NumericResult],
+) -> Result<NumericResult, MathError> {
+    Ok(match kind {
         // Single-argument trig
         BuiltinFn::Sin => unary(args, f64::sin, Complex::sin),
         BuiltinFn::Cos => unary(args, f64::cos, Complex::cos),
@@ -42,15 +49,15 @@ pub(crate) fn dispatch(kind: BuiltinFn, args: &[NumericResult]) -> NumericResult
         }
 
         // Rounding
-        BuiltinFn::Floor => unary_real_only(args, f64::floor),
-        BuiltinFn::Ceil => unary_real_only(args, f64::ceil),
-        BuiltinFn::Round => unary_real_only(args, f64::round),
+        BuiltinFn::Floor => by_component(args, f64::floor),
+        BuiltinFn::Ceil => by_component(args, f64::ceil),
+        BuiltinFn::Round => by_component(args, f64::round),
 
         // Binary
-        BuiltinFn::Atan2 => binary_real_only(args, f64::atan2),
-        BuiltinFn::Min => binary_real_only(args, f64::min),
-        BuiltinFn::Max => binary_real_only(args, f64::max),
-    }
+        BuiltinFn::Atan2 => atan2(args[0], args[1])?,
+        BuiltinFn::Min => ordered(args, "min", f64::min)?,
+        BuiltinFn::Max => ordered(args, "max", f64::max)?,
+    })
 }
 
 /// Expected argument count for each built-in function.
@@ -154,13 +161,44 @@ fn unary_promote(
     }
 }
 
-fn unary_real_only(args: &[NumericResult], f: fn(f64) -> f64) -> NumericResult {
+/// Round the real and the imaginary part separately.
+fn by_component(args: &[NumericResult], f: fn(f64) -> f64) -> NumericResult {
     match args[0] {
         NumericResult::Real(r) => NumericResult::Real(f(r)),
         NumericResult::Complex(c) => {
-            // Apply to real part only for rounding functions on complex
-            NumericResult::Real(f(c.re))
+            NumericResult::Complex(Complex::new(f(c.re), f(c.im))).simplify()
         }
+    }
+}
+
+/// Four-quadrant arc tangent of `y / x`.
+///
+/// Complex arguments use the analytic extension
+/// `-i * ln((x + i*y) / sqrt(x^2 + y^2))`, which has no value where
+/// `x^2 + y^2 = 0`.
+fn atan2(y: NumericResult, x: NumericResult) -> Result<NumericResult, MathError> {
+    if let (Some(y), Some(x)) = (y.as_real(), x.as_real()) {
+        return Ok(NumericResult::Real(y.atan2(x)));
+    }
+    let (y, x) = (y.to_complex(), x.to_complex());
+    let i = Complex::<f64>::i();
+    // Factored form of x^2 + y^2: exactly zero at both singular points
+    let square = (x + i * y) * (x - i * y);
+    if square == Complex::new(0.0, 0.0) {
+        return Err(MathError::SingularPoint { function: "atan2" });
+    }
+    Ok(NumericResult::Complex(-i * ((x + i * y) / square.sqrt()).ln()).simplify())
+}
+
+/// A function that compares its two arguments. Complex numbers have no order.
+fn ordered(
+    args: &[NumericResult],
+    operation: &'static str,
+    f: fn(f64, f64) -> f64,
+) -> Result<NumericResult, MathError> {
+    match (args[0].as_real(), args[1].as_real()) {
+        (Some(a), Some(b)) => Ok(NumericResult::Real(f(a, b))),
+        _ => Err(MathError::ComplexNotSupported { operation }),
     }
 }
 
@@ -174,13 +212,6 @@ fn log_with_base(val: NumericResult, base: NumericResult) -> NumericResult {
             NumericResult::Real(v.log(b))
         }
         (v, b) => NumericResult::Complex(v.to_complex().ln() / b.to_complex().ln()).simplify(),
-    }
-}
-
-fn binary_real_only(args: &[NumericResult], f: fn(f64, f64) -> f64) -> NumericResult {
-    match (args[0], args[1]) {
-        (NumericResult::Real(a), NumericResult::Real(b)) => NumericResult::Real(f(a, b)),
-        (a, b) => NumericResult::Real(f(a.to_complex().re, b.to_complex().re)),
     }
 }
 
@@ -204,6 +235,11 @@ mod tests {
     use super::*;
     use approx::assert_abs_diff_eq;
     use std::f64::consts::{E, FRAC_PI_2, PI};
+
+    /// Shadows the function under test for the many cases that must succeed.
+    fn dispatch(kind: BuiltinFn, args: &[NumericResult]) -> NumericResult {
+        super::dispatch(kind, args).unwrap()
+    }
 
     fn real(v: f64) -> NumericResult {
         NumericResult::Real(v)
@@ -452,5 +488,58 @@ mod tests {
         assert_eq!(arity(BuiltinFn::Log), 2);
         assert_eq!(arity(BuiltinFn::Min), 2);
         assert_eq!(arity(BuiltinFn::Max), 2);
+    }
+
+    #[test]
+    fn rounding_complex_works_by_component() {
+        // Same values as Julia 1.13, SymPy 1.14 and mpmath 1.3
+        let z = complex(2.7, -1.5);
+        assert_eq!(dispatch(BuiltinFn::Floor, &[z]), complex(2.0, -2.0));
+        assert_eq!(dispatch(BuiltinFn::Ceil, &[z]), complex(3.0, -1.0));
+        assert_eq!(dispatch(BuiltinFn::Round, &[z]), complex(3.0, -2.0));
+    }
+
+    #[test]
+    fn atan2_complex_uses_the_analytic_extension() {
+        // SymPy 1.14: N(atan2(2.7 - 1.5*I, 1 + 5*I))
+        let c = dispatch(BuiltinFn::Atan2, &[complex(2.7, -1.5), complex(1.0, 5.0)]).to_complex();
+        assert_abs_diff_eq!(c.re, -0.263999448450181, epsilon = 1e-14);
+        assert_abs_diff_eq!(c.im, -0.617666535627869, epsilon = 1e-14);
+    }
+
+    #[test]
+    fn atan2_extension_meets_the_real_function_in_every_quadrant() {
+        for (y, x) in [(1.0, 2.0), (1.0, -2.0), (-1.0, -2.0), (-1.0, 2.0)] {
+            let c = dispatch(BuiltinFn::Atan2, &[complex(y, 1e-13), real(x)]).to_complex();
+            assert_abs_diff_eq!(c.re, f64::atan2(y, x), epsilon = 1e-12);
+        }
+    }
+
+    #[test]
+    fn atan2_singular_points_are_errors() {
+        for y in [complex(0.0, 2.0), complex(0.0, -2.0)] {
+            assert_eq!(
+                super::dispatch(BuiltinFn::Atan2, &[y, real(2.0)]),
+                Err(MathError::SingularPoint { function: "atan2" })
+            );
+        }
+    }
+
+    #[test]
+    fn min_and_max_reject_complex_numbers() {
+        for (kind, operation) in [(BuiltinFn::Min, "min"), (BuiltinFn::Max, "max")] {
+            assert_eq!(
+                super::dispatch(kind, &[complex(1.0, 5.0), real(2.0)]),
+                Err(MathError::ComplexNotSupported { operation })
+            );
+        }
+    }
+
+    #[test]
+    fn complex_type_with_zero_imaginary_part_counts_as_real() {
+        assert_eq!(
+            dispatch(BuiltinFn::Max, &[complex(3.0, 0.0), real(2.0)]),
+            real(3.0)
+        );
     }
 }

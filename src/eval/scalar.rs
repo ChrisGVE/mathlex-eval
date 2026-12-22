@@ -1,5 +1,5 @@
 use crate::compiler::ir::{BinaryOp, CompiledNode, UnaryOp};
-use crate::error::EvalError;
+use crate::error::{EvalError, MathError};
 use crate::eval::functions;
 use crate::eval::numeric::NumericResult;
 
@@ -27,12 +27,12 @@ pub(crate) fn eval_node(
         CompiledNode::Binary { op, left, right } => {
             let lv = eval_node(left, args, indices)?;
             let rv = eval_node(right, args, indices)?;
-            eval_binary(*op, lv, rv)
+            Ok(eval_binary(*op, lv, rv)?)
         }
 
         CompiledNode::Unary { op, operand } => {
             let val = eval_node(operand, args, indices)?;
-            eval_unary(*op, val)
+            Ok(eval_unary(*op, val)?)
         }
 
         CompiledNode::Function {
@@ -43,7 +43,7 @@ pub(crate) fn eval_node(
                 .iter()
                 .map(|a| eval_node(a, args, indices))
                 .collect::<Result<_, _>>()?;
-            Ok(functions::dispatch(*kind, &evaluated))
+            Ok(functions::dispatch(*kind, &evaluated)?)
         }
 
         CompiledNode::Sum {
@@ -85,35 +85,42 @@ pub(crate) fn eval_node(
     }
 }
 
-fn eval_binary(
+/// Apply a binary operator. Used for evaluation and for constant folding.
+pub(crate) fn eval_binary(
     op: BinaryOp,
     left: NumericResult,
     right: NumericResult,
-) -> Result<NumericResult, EvalError> {
+) -> Result<NumericResult, MathError> {
     match op {
-        BinaryOp::Div | BinaryOp::Mod if right.is_zero() => Err(EvalError::DivisionByZero),
+        BinaryOp::Div | BinaryOp::Mod if right.is_zero() => Err(MathError::DivisionByZero),
         BinaryOp::Add => Ok(left + right),
         BinaryOp::Sub => Ok(left - right),
         BinaryOp::Mul => Ok(left * right),
         BinaryOp::Div => Ok(left / right),
         BinaryOp::Pow => Ok(left.pow(right)),
-        BinaryOp::Mod => Ok(left.modulo(right)),
+        BinaryOp::Mod => match (left.as_real(), right.as_real()) {
+            (Some(l), Some(r)) => Ok(NumericResult::Real(l % r)),
+            _ => Err(MathError::ComplexNotSupported {
+                operation: "modulo",
+            }),
+        },
     }
 }
 
-fn eval_unary(op: UnaryOp, val: NumericResult) -> Result<NumericResult, EvalError> {
+/// Apply a unary operator. Used for evaluation and for constant folding.
+pub(crate) fn eval_unary(op: UnaryOp, val: NumericResult) -> Result<NumericResult, MathError> {
     match op {
         UnaryOp::Neg => Ok(-val),
-        UnaryOp::Factorial => match val {
-            NumericResult::Real(r) => {
-                let n = r as u64;
-                if r < 0.0 || r != (n as f64) {
-                    return Err(EvalError::NumericOverflow);
-                }
-                Ok(NumericResult::Real(factorial(n)))
+        UnaryOp::Factorial => {
+            let r = val.as_real().ok_or(MathError::ComplexNotSupported {
+                operation: "factorial",
+            })?;
+            let n = r as u64;
+            if r < 0.0 || r != (n as f64) {
+                return Err(MathError::InvalidFactorial { value: r });
             }
-            NumericResult::Complex(_) => Err(EvalError::NumericOverflow),
-        },
+            Ok(NumericResult::Real(factorial(n)))
+        }
     }
 }
 

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- `CompileError` and `EvalError` have three new variants, `ComplexNotSupported`,
+  `InvalidFactorial` and `SingularPoint`, and are now `#[non_exhaustive]`. A
+  `match` on them needs a catch-all arm. (#5)
+
+### Changed
+
+- `floor`, `ceil` and `round` of a complex number round both parts, and `atan2`
+  uses its analytic extension. They silently dropped the imaginary part. See
+  `docs/complex-numbers.md` for the practice this follows. (#5)
+- `min`, `max` and `%` return `ComplexNotSupported` for complex numbers instead
+  of a wrong value or NaN. (#5)
+- The factorial of a complex number returns `ComplexNotSupported`, and that of a
+  negative number or a fraction `InvalidFactorial`. Both used to be reported as
+  `NumericOverflow`.
+
 ### Fixed
 
 - Logarithms with an explicit base, such as `\log_{2}(8)` or `log(8, 2)`, had

@@ -6,6 +6,7 @@ use crate::compiler::ir::{BinaryOp, BuiltinFn, CompiledExpr, CompiledNode, Unary
 use crate::error::CompileError;
 use crate::eval::functions;
 use crate::eval::numeric::NumericResult;
+use crate::eval::scalar;
 
 /// Context for the folding pass — tracks variable bindings, argument ordering,
 /// and sum/product index scoping.
@@ -246,7 +247,7 @@ fn try_fold_binary(
     right: CompiledNode,
 ) -> Result<CompiledNode, CompileError> {
     if let (Some(lv), Some(rv)) = (node_to_numeric(&left), node_to_numeric(&right)) {
-        let result = eval_binary_op(op, lv, rv)?;
+        let result = scalar::eval_binary(op, lv, rv)?;
         return Ok(numeric_to_node(result));
     }
     Ok(CompiledNode::Binary {
@@ -258,7 +259,7 @@ fn try_fold_binary(
 
 fn try_fold_unary(op: UnaryOp, operand: CompiledNode) -> Result<CompiledNode, CompileError> {
     if let Some(val) = node_to_numeric(&operand) {
-        let result = eval_unary_op(op, val)?;
+        let result = scalar::eval_unary(op, val)?;
         return Ok(numeric_to_node(result));
     }
     Ok(CompiledNode::Unary {
@@ -273,7 +274,7 @@ fn try_fold_function(
 ) -> Result<CompiledNode, CompileError> {
     let all_literal: Vec<NumericResult> = args.iter().filter_map(node_to_numeric).collect();
     if all_literal.len() == args.len() {
-        let result = functions::dispatch(kind, &all_literal);
+        let result = functions::dispatch(kind, &all_literal)?;
         return Ok(numeric_to_node(result));
     }
     Ok(CompiledNode::Function { kind, args })
@@ -294,46 +295,6 @@ fn numeric_to_node(val: NumericResult) -> CompiledNode {
         NumericResult::Real(r) => CompiledNode::Literal(r),
         NumericResult::Complex(c) => CompiledNode::ComplexLiteral { re: c.re, im: c.im },
     }
-}
-
-fn eval_binary_op(
-    op: BinaryOp,
-    left: NumericResult,
-    right: NumericResult,
-) -> Result<NumericResult, CompileError> {
-    match op {
-        BinaryOp::Div | BinaryOp::Mod if right.is_zero() => Err(CompileError::DivisionByZero),
-        BinaryOp::Add => Ok(left + right),
-        BinaryOp::Sub => Ok(left - right),
-        BinaryOp::Mul => Ok(left * right),
-        BinaryOp::Div => Ok(left / right),
-        BinaryOp::Pow => Ok(left.pow(right)),
-        BinaryOp::Mod => Ok(left.modulo(right)),
-    }
-}
-
-fn eval_unary_op(op: UnaryOp, val: NumericResult) -> Result<NumericResult, CompileError> {
-    match op {
-        UnaryOp::Neg => Ok(-val),
-        UnaryOp::Factorial => match val {
-            NumericResult::Real(r) => {
-                let n = r as u64;
-                if r < 0.0 || r != (n as f64) {
-                    return Err(CompileError::NumericOverflow {
-                        context: format!("factorial of non-integer {}", r),
-                    });
-                }
-                Ok(NumericResult::Real(factorial(n)))
-            }
-            NumericResult::Complex(_) => Err(CompileError::NumericOverflow {
-                context: "factorial of complex number".into(),
-            }),
-        },
-    }
-}
-
-fn factorial(n: u64) -> f64 {
-    (1..=n).fold(1.0, |acc, i| acc * i as f64)
 }
 
 fn extract_integer(node: &CompiledNode) -> Option<i64> {

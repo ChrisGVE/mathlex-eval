@@ -2,6 +2,7 @@ use thiserror::Error;
 
 /// Errors that occur during AST compilation.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum CompileError {
     #[error("unsupported expression variant '{variant}': {context}")]
     UnsupportedExpression {
@@ -33,10 +34,20 @@ pub enum CompileError {
 
     #[error("numeric overflow during constant folding: {context}")]
     NumericOverflow { context: String },
+
+    #[error("{operation} is not defined for complex numbers")]
+    ComplexNotSupported { operation: &'static str },
+
+    #[error("factorial needs a non-negative integer, got {value}")]
+    InvalidFactorial { value: f64 },
+
+    #[error("{function} has no value at this point")]
+    SingularPoint { function: &'static str },
 }
 
 /// Errors that occur during expression evaluation.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum EvalError {
     #[error("unknown argument '{name}'")]
     UnknownArgument { name: String },
@@ -52,7 +63,47 @@ pub enum EvalError {
 
     #[error("incompatible array shapes: {details}")]
     ShapeMismatch { details: String },
+
+    #[error("{operation} is not defined for complex numbers")]
+    ComplexNotSupported { operation: &'static str },
+
+    #[error("factorial needs a non-negative integer, got {value}")]
+    InvalidFactorial { value: f64 },
+
+    #[error("{function} has no value at this point")]
+    SingularPoint { function: &'static str },
 }
+
+/// Why an operation has no result, whether it is folded or evaluated.
+///
+/// Converts into the error of the same name in [`CompileError`] and [`EvalError`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum MathError {
+    DivisionByZero,
+    ComplexNotSupported { operation: &'static str },
+    InvalidFactorial { value: f64 },
+    SingularPoint { function: &'static str },
+}
+
+macro_rules! from_math_error {
+    ($target:ident) => {
+        impl From<MathError> for $target {
+            fn from(error: MathError) -> Self {
+                match error {
+                    MathError::DivisionByZero => $target::DivisionByZero,
+                    MathError::ComplexNotSupported { operation } => {
+                        $target::ComplexNotSupported { operation }
+                    }
+                    MathError::InvalidFactorial { value } => $target::InvalidFactorial { value },
+                    MathError::SingularPoint { function } => $target::SingularPoint { function },
+                }
+            }
+        }
+    };
+}
+
+from_math_error!(CompileError);
+from_math_error!(EvalError);
 
 #[cfg(test)]
 mod tests {

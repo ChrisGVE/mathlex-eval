@@ -28,6 +28,14 @@ impl NumericResult {
         }
     }
 
+    /// The value as a real number, if its imaginary part is exactly zero.
+    pub(crate) fn as_real(self) -> Option<f64> {
+        match self {
+            NumericResult::Real(r) => Some(r),
+            NumericResult::Complex(c) => (c.im == 0.0).then_some(c.re),
+        }
+    }
+
     /// Whether the value is exactly zero, real or complex.
     pub(crate) fn is_zero(self) -> bool {
         self.to_complex() == Complex::new(0.0, 0.0)

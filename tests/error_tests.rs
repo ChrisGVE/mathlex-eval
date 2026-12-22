@@ -291,3 +291,47 @@ fn zero_divisors_in_constants_are_compile_errors() {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// Each failure has its own error, the same in constants and in evaluation
+// ---------------------------------------------------------------------------
+
+/// Error of `text` at `x`, first with `x` as an argument, then as a constant.
+fn both_errors(text: &str, x: f64) -> [String; 2] {
+    let ast = mathlex::parse(text).unwrap();
+    let compiled = compile(&ast, &HashMap::new()).unwrap();
+    let at_eval = eval(&compiled, HashMap::from([("x", EvalInput::Scalar(x))]))
+        .unwrap()
+        .scalar()
+        .unwrap_err();
+    let constants = HashMap::from([("x", NumericResult::Real(x))]);
+    let at_compile = compile(&ast, &constants).unwrap_err();
+    [at_eval.to_string(), at_compile.to_string()]
+}
+
+#[test]
+fn operations_without_a_complex_meaning_say_so() {
+    for (text, operation) in [
+        ("max(sqrt(x), 0)", "max"),
+        ("min(sqrt(x), 0)", "min"),
+        ("sqrt(x) % 3", "modulo"),
+        ("sqrt(x)!", "factorial"),
+    ] {
+        let expected = format!("{operation} is not defined for complex numbers");
+        assert_eq!(both_errors(text, -4.0), [&*expected, &*expected], "{text}");
+    }
+}
+
+#[test]
+fn factorial_of_a_fraction_or_negative_number_says_so() {
+    for x in [2.5, -3.0] {
+        let expected = format!("factorial needs a non-negative integer, got {x}");
+        assert_eq!(both_errors("x!", x), [&*expected, &*expected]);
+    }
+}
+
+#[test]
+fn atan2_at_a_singular_point_says_so() {
+    let expected = "atan2 has no value at this point";
+    assert_eq!(both_errors("atan2(sqrt(x), 2)", -4.0), [expected, expected]);
+}
