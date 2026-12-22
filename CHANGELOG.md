@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   base and argument swapped and returned the inverse value (0.333 instead of 3).
   `log` now takes `[argument, base]`, the order mathlex produces. Code that built
   `log` calls by hand as `[base, argument]` must swap the two. (#2)
+- `log2(x)`, `lg(x)` and one-argument `log(x)` from the mathlex parsers now
+  compile. `log(x)` is the natural logarithm, as mathlex documents it. (#10)
 
 ## [0.2.1] - 2026-05-02
 

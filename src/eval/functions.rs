@@ -84,6 +84,17 @@ pub(crate) fn arity(kind: BuiltinFn) -> usize {
     }
 }
 
+/// Resolve a call by name and argument count.
+///
+/// Only `log` depends on the count: `log(x)` is the natural logarithm, as
+/// mathlex documents it, and `log(x, b)` is the logarithm of `x` in base `b`.
+pub(crate) fn resolve_call(name: &str, arg_count: usize) -> Option<BuiltinFn> {
+    match (resolve(name), arg_count) {
+        (Some(BuiltinFn::Log), 1) => Some(BuiltinFn::Ln),
+        (kind, _) => kind,
+    }
+}
+
 /// Resolve a function name string to a BuiltinFn enum, if known.
 pub(crate) fn resolve(name: &str) -> Option<BuiltinFn> {
     match name {
@@ -99,7 +110,8 @@ pub(crate) fn resolve(name: &str) -> Option<BuiltinFn> {
         "tanh" => Some(BuiltinFn::Tanh),
         "exp" => Some(BuiltinFn::Exp),
         "ln" => Some(BuiltinFn::Ln),
-        "log2" => Some(BuiltinFn::Log2),
+        // mathlex's text parser writes log2 as lg
+        "log2" | "lg" => Some(BuiltinFn::Log2),
         "log10" => Some(BuiltinFn::Log10),
         "log" => Some(BuiltinFn::Log),
         "sqrt" => Some(BuiltinFn::Sqrt),

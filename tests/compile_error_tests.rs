@@ -104,6 +104,20 @@ fn arity_mismatch_atan2_one_arg() {
     }
 }
 
+#[test]
+fn arity_mismatch_log_three_args() {
+    let ast = ExprKind::Function {
+        name: "log".into(),
+        args: vec![var("x"), var("y"), var("z")],
+    }
+    .into();
+    let err = compile(&ast, &no_constants()).unwrap_err();
+    assert!(
+        matches!(err, CompileError::ArityMismatch { got: 3, .. }),
+        "expected ArityMismatch, got {err:?}"
+    );
+}
+
 // ---------------------------------------------------------------------------
 // 8. Sum/product non-integer bounds -> NonIntegerBounds
 // ---------------------------------------------------------------------------

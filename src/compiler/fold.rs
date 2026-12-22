@@ -140,7 +140,7 @@ fn fold_node(ast: &Expression, ctx: &mut FoldContext) -> Result<CompiledNode, Co
         }
 
         ExprKind::Function { name, args } => {
-            let kind = functions::resolve(name)
+            let kind = functions::resolve_call(name, args.len())
                 .ok_or_else(|| CompileError::UnknownFunction { name: name.clone() })?;
             let expected = functions::arity(kind);
             if args.len() != expected {

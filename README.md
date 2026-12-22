@@ -101,6 +101,8 @@ All other variants (derivatives, integrals, limits, vectors, matrices, etc.) ret
 
 sin, cos, tan, asin, acos, atan, atan2, sinh, cosh, tanh, exp, ln, log2, log10, log, sqrt, cbrt, abs, floor, ceil, round, min, max
 
+`log(x)` is the natural logarithm and `log(x, b)` the logarithm of `x` in base `b`, the argument order mathlex produces. `lg` is accepted for `log2`.
+
 ## Feature flags
 
 | Flag | Default | Description |

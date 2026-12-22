@@ -380,3 +380,21 @@ fn log_with_base_folds_constants_in_the_same_order() {
         .unwrap();
     assert_abs_diff_eq!(r.to_f64().unwrap(), 3.0, epsilon = 1e-12);
 }
+
+#[test]
+fn log_with_one_argument_is_natural() {
+    for ast in [
+        mathlex::parse("log(x)").unwrap(),
+        mathlex::parse_latex(r"\log(x)").unwrap(),
+    ] {
+        assert_abs_diff_eq!(eval_at(&ast, 100.0), 100.0_f64.ln(), epsilon = 1e-15);
+    }
+}
+
+#[test]
+fn log2_from_text_under_both_names() {
+    for text in ["log2(x)", "lg(x)"] {
+        let ast = mathlex::parse(text).unwrap();
+        assert_abs_diff_eq!(eval_at(&ast, 8.0), 3.0, epsilon = 1e-15);
+    }
+}
