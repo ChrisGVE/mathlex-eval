@@ -124,8 +124,12 @@ pub(crate) fn eval_unary(op: UnaryOp, val: NumericResult) -> Result<NumericResul
     }
 }
 
+/// Largest whole number whose factorial fits in an `f64`.
+const MAX_FACTORIAL: u64 = 170;
+
 fn factorial(n: u64) -> f64 {
-    (1..=n).fold(1.0, |acc, i| acc * i as f64)
+    // Every larger factorial is infinite, so there is no point in a longer loop
+    (1..=n.min(MAX_FACTORIAL + 1)).fold(1.0, |acc, i| acc * i as f64)
 }
 
 #[cfg(test)]

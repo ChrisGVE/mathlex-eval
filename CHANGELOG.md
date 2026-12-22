@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deserializing a `CompiledExpr` checks argument counts, argument positions and
   loop indices, and returns an error for damaged data. It used to panic during
   evaluation. The serialized format is unchanged. (#6)
+- The factorial of a very large number returns infinity at once instead of looping
+  for as long as the number is large.
 - The Swift package compiles again, and its tests run in CI. Complex results can
   be decoded in Swift, and errors from Rust always arrive as `MathEvalError`. (#11)
 - Using a Swift `EvalHandle` a second time reports "handle already consumed"

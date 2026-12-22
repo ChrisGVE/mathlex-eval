@@ -398,3 +398,16 @@ fn log2_from_text_under_both_names() {
         assert_abs_diff_eq!(eval_at(&ast, 8.0), 3.0, epsilon = 1e-15);
     }
 }
+
+#[test]
+fn factorial_at_the_limit_of_f64() {
+    let ast = mathlex::parse("x!").unwrap();
+    assert_abs_diff_eq!(
+        eval_at(&ast, 170.0) / 7.257415615307994e306,
+        1.0,
+        epsilon = 1e-12
+    );
+    assert_eq!(eval_at(&ast, 171.0), f64::INFINITY);
+    // Used to loop once per unit, which took hours
+    assert_eq!(eval_at(&ast, 1e15), f64::INFINITY);
+}
