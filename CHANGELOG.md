@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   evaluation. The serialized format is unchanged. (#6)
 - The Swift package compiles again, and its tests run in CI. Complex results can
   be decoded in Swift, and errors from Rust always arrive as `MathEvalError`. (#11)
+- Using a Swift `EvalHandle` a second time reports "handle already consumed"
+  instead of crashing. `shape` and `count` stay valid afterwards. (#8)
 
 ## [0.2.1] - 2026-05-02
 

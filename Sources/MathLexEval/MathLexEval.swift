@@ -135,23 +135,25 @@ public final class CompiledExpression: @unchecked Sendable {
 
 /// Lazy evaluation handle. Defers computation until consumed.
 ///
-/// Consume via ``scalar()``, ``toArray()``, or by iterating with
-/// ``makeIterator()``.
+/// Consume it once, via ``scalar()``, ``toArray()``, or ``makeIterator()``.
+/// Consuming it again reports the error "handle already consumed".
+/// ``shape`` and ``count`` stay available.
 public final class EvalHandle: @unchecked Sendable {
-    let inner: RustEvalHandle
+    /// Output shape. Empty for scalar, `[n]` for 1-D, `[n, m]` for 2-D.
+    public let shape: [Int]
+
+    /// Total number of output elements.
+    public let count: Int
+
+    /// The Rust handle, or nil once consumed. A consuming call frees it, so it
+    /// must never be passed to Rust twice.
+    private var inner: RustEvalHandle?
+    private let lock = NSLock()
 
     init(_ inner: RustEvalHandle) {
         self.inner = inner
-    }
-
-    /// Output shape. Empty for scalar, `[n]` for 1-D, `[n, m]` for 2-D.
-    public var shape: [Int] {
-        ffi_shape(inner).map { Int($0) }
-    }
-
-    /// Total number of output elements.
-    public var count: Int {
-        Int(ffi_len(inner))
+        shape = ffi_shape(inner).map { Int($0) }
+        count = Int(ffi_len(inner))
     }
 
     /// Whether the output is empty.
@@ -161,19 +163,36 @@ public final class EvalHandle: @unchecked Sendable {
 
     /// Consume as scalar result. Throws if output is not 0-d.
     public func scalar() throws -> MathEvalResult {
-        let json = try MathEvalError.wrapping { try ffi_scalar_json(inner).toString() }
+        guard let handle = take() else { throw Self.consumedError }
+        let json = try MathEvalError.wrapping { try ffi_scalar_json(handle).toString() }
         return try JSONDecoder().decode(MathEvalResult.self, from: Data(json.utf8))
     }
 
     /// Consume eagerly into array of results in row-major order.
     public func toArray() throws -> [MathEvalResult] {
-        let json = try MathEvalError.wrapping { try ffi_to_array_json(inner).toString() }
+        guard let handle = take() else { throw Self.consumedError }
+        let json = try MathEvalError.wrapping { try ffi_to_array_json(handle).toString() }
         return try JSONDecoder().decode([MathEvalResult].self, from: Data(json.utf8))
     }
 
     /// Consume lazily as a streaming iterator.
+    ///
+    /// If the handle was already consumed, the iterator yields that error as its
+    /// only element.
     public func makeIterator() -> EvalIterator {
-        EvalIterator(ffi_into_iter(inner))
+        guard let handle = take() else { return EvalIterator(failing: Self.consumedError) }
+        return EvalIterator(ffi_into_iter(handle))
+    }
+
+    private static let consumedError = MathEvalError("handle already consumed")
+
+    /// Hand over the Rust handle and mark this one consumed. Nil if it already was.
+    private func take() -> RustEvalHandle? {
+        lock.lock()
+        defer { lock.unlock() }
+        let handle = inner
+        inner = nil
+        return handle
     }
 }
 
@@ -186,14 +205,26 @@ public final class EvalHandle: @unchecked Sendable {
 public final class EvalIterator: Sequence, IteratorProtocol, @unchecked Sendable {
     public typealias Element = Result<MathEvalResult, MathEvalError>
 
-    private let inner: RustEvalIter
+    /// The Rust iterator, or nil when there was none to start from.
+    private let inner: RustEvalIter?
+    /// An error to yield before anything else.
+    private var pendingError: MathEvalError?
 
     init(_ inner: RustEvalIter) {
         self.inner = inner
     }
 
+    init(failing error: MathEvalError) {
+        inner = nil
+        pendingError = error
+    }
+
     public func next() -> Element? {
-        guard let json = ffi_iter_next(inner) else {
+        if let error = pendingError {
+            pendingError = nil
+            return .failure(error)
+        }
+        guard let inner, let json = ffi_iter_next(inner) else {
             return nil
         }
         let str = json.toString()
