@@ -10,7 +10,9 @@ import MathLexEval
 func broadcastingExample() throws {
     // AST JSON for: x^2 + y
     let astJson = """
-    {"Binary":{"op":"Add","left":{"Binary":{"op":"Pow","left":{"Variable":"x"},"right":{"Integer":2}}},"right":{"Variable":"y"}}}
+    {"kind":"Binary","value":{"op":{"kind":"Add"},
+      "left":{"kind":"Binary","value":{"op":{"kind":"Pow"},"left":{"kind":"Variable","value":"x"},"right":{"kind":"Integer","value":2}}},
+      "right":{"kind":"Variable","value":"y"}}}
     """
 
     let expr = try MathEvaluator.compile(json: astJson)

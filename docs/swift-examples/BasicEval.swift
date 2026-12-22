@@ -11,7 +11,9 @@ func basicEvalExample() throws {
     // AST JSON for: 2*x + 3
     // (In practice, mathlex generates this from parsing "2*x + 3")
     let astJson = """
-    {"Binary":{"op":"Add","left":{"Binary":{"op":"Mul","left":{"Integer":2},"right":{"Variable":"x"}}},"right":{"Integer":3}}}
+    {"kind":"Binary","value":{"op":{"kind":"Add"},
+      "left":{"kind":"Binary","value":{"op":{"kind":"Mul"},"left":{"kind":"Integer","value":2},"right":{"kind":"Variable","value":"x"}}},
+      "right":{"kind":"Integer","value":3}}}
     """
 
     // Compile with no constants

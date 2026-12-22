@@ -10,7 +10,9 @@ import MathLexEval
 func streamingEvalExample() throws {
     // AST JSON for: x^2 + 1
     let astJson = """
-    {"Binary":{"op":"Add","left":{"Binary":{"op":"Pow","left":{"Variable":"x"},"right":{"Integer":2}}},"right":{"Integer":1}}}
+    {"kind":"Binary","value":{"op":{"kind":"Add"},
+      "left":{"kind":"Binary","value":{"op":{"kind":"Pow"},"left":{"kind":"Variable","value":"x"},"right":{"kind":"Integer","value":2}}},
+      "right":{"kind":"Integer","value":1}}}
     """
 
     let expr = try MathEvaluator.compile(json: astJson)
