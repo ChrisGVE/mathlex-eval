@@ -46,7 +46,7 @@ fn small_i64() -> impl Strategy<Value = i64> {
 /// Leaf AST: Integer, Float, or Variable("x").
 fn leaf_ast() -> impl Strategy<Value = Expression> {
     prop_oneof![
-        small_i64().prop_map(|v| Expression::integer(v)),
+        small_i64().prop_map(Expression::integer),
         finite_f64().prop_map(|v| Expression::float(MathFloat::from(v))),
         // Variable "x" is the single free argument used in all strategies
         Just(Expression::variable("x")),

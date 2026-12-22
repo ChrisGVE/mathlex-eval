@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::hint::black_box;
 
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
-use mathlex::{BinaryOp, Expression, UnaryOp};
+use mathlex::{BinaryOp, ExprKind, Expression, UnaryOp};
 
 use mathlex_eval::{EvalInput, NumericResult, compile, eval};
 
@@ -12,71 +12,88 @@ use mathlex_eval::{EvalInput, NumericResult, compile, eval};
 
 /// `2*x + 3`
 fn ast_linear() -> Expression {
-    Expression::Binary {
+    ExprKind::Binary {
         op: BinaryOp::Add,
-        left: Box::new(Expression::Binary {
-            op: BinaryOp::Mul,
-            left: Box::new(Expression::Integer(2)),
-            right: Box::new(Expression::Variable("x".into())),
-        }),
-        right: Box::new(Expression::Integer(3)),
+        left: Box::new(
+            ExprKind::Binary {
+                op: BinaryOp::Mul,
+                left: Box::new(Expression::integer(2)),
+                right: Box::new(Expression::variable("x")),
+            }
+            .into(),
+        ),
+        right: Box::new(Expression::integer(3)),
     }
+    .into()
 }
 
 /// `sin(x^2 + cos(x))`
 fn ast_trig_complex() -> Expression {
-    let x_sq = Expression::Binary {
+    let x_sq = ExprKind::Binary {
         op: BinaryOp::Pow,
-        left: Box::new(Expression::Variable("x".into())),
-        right: Box::new(Expression::Integer(2)),
-    };
-    let cos_x = Expression::Function {
+        left: Box::new(Expression::variable("x")),
+        right: Box::new(Expression::integer(2)),
+    }
+    .into();
+    let cos_x = ExprKind::Function {
         name: "cos".into(),
-        args: vec![Expression::Variable("x".into())],
-    };
-    let inner = Expression::Binary {
+        args: vec![Expression::variable("x")],
+    }
+    .into();
+    let inner = ExprKind::Binary {
         op: BinaryOp::Add,
         left: Box::new(x_sq),
         right: Box::new(cos_x),
-    };
-    Expression::Function {
+    }
+    .into();
+    ExprKind::Function {
         name: "sin".into(),
         args: vec![inner],
     }
+    .into()
 }
 
 /// `x^2 + 1`
 fn ast_quadratic() -> Expression {
-    Expression::Binary {
+    ExprKind::Binary {
         op: BinaryOp::Add,
-        left: Box::new(Expression::Binary {
-            op: BinaryOp::Pow,
-            left: Box::new(Expression::Variable("x".into())),
-            right: Box::new(Expression::Integer(2)),
-        }),
-        right: Box::new(Expression::Integer(1)),
+        left: Box::new(
+            ExprKind::Binary {
+                op: BinaryOp::Pow,
+                left: Box::new(Expression::variable("x")),
+                right: Box::new(Expression::integer(2)),
+            }
+            .into(),
+        ),
+        right: Box::new(Expression::integer(1)),
     }
+    .into()
 }
 
 /// `x^2 + y`
 fn ast_grid() -> Expression {
-    Expression::Binary {
+    ExprKind::Binary {
         op: BinaryOp::Add,
-        left: Box::new(Expression::Binary {
-            op: BinaryOp::Pow,
-            left: Box::new(Expression::Variable("x".into())),
-            right: Box::new(Expression::Integer(2)),
-        }),
-        right: Box::new(Expression::Variable("y".into())),
+        left: Box::new(
+            ExprKind::Binary {
+                op: BinaryOp::Pow,
+                left: Box::new(Expression::variable("x")),
+                right: Box::new(Expression::integer(2)),
+            }
+            .into(),
+        ),
+        right: Box::new(Expression::variable("y")),
     }
+    .into()
 }
 
 /// `-(x)` — unary negation, used to verify compile path for unary ops
 fn ast_negation() -> Expression {
-    Expression::Unary {
+    ExprKind::Unary {
         op: UnaryOp::Neg,
-        operand: Box::new(Expression::Variable("x".into())),
+        operand: Box::new(Expression::variable("x")),
     }
+    .into()
 }
 
 // ---------------------------------------------------------------------------
