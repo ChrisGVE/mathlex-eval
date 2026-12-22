@@ -44,6 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deserializing a `CompiledExpr` checks argument counts, argument positions and
   loop indices, and returns an error for damaged data. It used to panic during
   evaluation. The serialized format is unchanged. (#6)
+- `asin` and `acos` of large complex numbers return the right value instead of an
+  inaccurate one, NaN or infinity. (#16)
+- Dividing by a complex number above about 1e154 or below about 1e-154 no longer
+  returns 0 or NaN. (#17)
+- `sqrt` of a complex number next to the negative real axis keeps its small real
+  part accurate. (#19)
 - The factorial of a very large number returns infinity at once instead of looping
   for as long as the number is large.
 - The Swift package compiles again, and its tests run in CI. Complex results can

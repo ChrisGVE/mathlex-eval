@@ -444,3 +444,40 @@ fn ln_negative_e_is_one_plus_i_pi() {
     assert_abs_diff_eq!(c.re, 1.0, epsilon = 1e-14);
     assert_abs_diff_eq!(c.im, std::f64::consts::PI, epsilon = 1e-14);
 }
+
+// ---------------------------------------------------------------------------
+// Accuracy for extreme arguments, from text
+// ---------------------------------------------------------------------------
+
+fn eval_text(text: &str) -> NumericResult {
+    let compiled = compile(&mathlex::parse(text).unwrap(), &no_constants()).unwrap();
+    eval(&compiled, HashMap::new()).unwrap().scalar().unwrap()
+}
+
+/// Issue #16: the logarithm formula cancelled, then overflowed.
+#[test]
+fn asin_and_acos_of_large_imaginary_numbers() {
+    assert_complex_parts(eval_text("asin(10^8*i)"), 0.0, 19.11382792451231, 1e-13);
+    assert_complex_parts(
+        eval_text("acos(-10^8*i)"),
+        std::f64::consts::FRAC_PI_2,
+        19.11382792451231,
+        1e-13,
+    );
+}
+
+/// Issue #17: the square of the divisor overflowed.
+#[test]
+fn division_by_a_large_complex_number() {
+    assert_real(eval_text("(10^200+10^200*i)/(10^200+10^200*i)"), 1.0, 1e-15);
+    let small = eval_text("(1+i)/(10^200+10^200*i)").to_f64().unwrap();
+    assert!((small / 1e-200 - 1.0).abs() < 1e-15, "got {small:e}");
+}
+
+/// Issue #19: the small part came from the cosine of an angle next to pi/2.
+#[test]
+fn sqrt_next_to_the_negative_real_axis() {
+    let c = eval_text("sqrt(-1 - i*10^(-14))").to_complex();
+    assert!((c.re / 5e-15 - 1.0).abs() < 1e-14, "got {:e}", c.re);
+    assert_eq!(c.im, -1.0);
+}

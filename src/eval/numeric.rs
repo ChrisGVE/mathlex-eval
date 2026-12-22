@@ -1,6 +1,8 @@
 use num_complex::Complex;
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
+use crate::eval::complex;
+
 /// Result of evaluating a compiled expression — either a real or complex number.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -76,7 +78,7 @@ impl NumericResult {
             NumericResult::Real(r) => {
                 NumericResult::Complex(Complex::new(0.0, (-r).sqrt())).simplify()
             }
-            NumericResult::Complex(c) => NumericResult::Complex(c.sqrt()).simplify(),
+            NumericResult::Complex(c) => NumericResult::Complex(complex::sqrt(c)).simplify(),
         }
     }
 
@@ -147,7 +149,9 @@ impl Div for NumericResult {
     fn div(self, rhs: NumericResult) -> NumericResult {
         match (self, rhs) {
             (NumericResult::Real(a), NumericResult::Real(b)) => NumericResult::Real(a / b),
-            (a, b) => NumericResult::Complex(a.to_complex() / b.to_complex()).simplify(),
+            (a, b) => {
+                NumericResult::Complex(complex::div(a.to_complex(), b.to_complex())).simplify()
+            }
         }
     }
 }

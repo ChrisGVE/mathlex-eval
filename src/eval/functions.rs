@@ -2,6 +2,7 @@ use num_complex::Complex;
 
 use crate::compiler::ir::BuiltinFn;
 use crate::error::MathError;
+use crate::eval::complex;
 use crate::eval::numeric::NumericResult;
 
 /// Dispatch a built-in function call on the given arguments.
@@ -17,8 +18,8 @@ pub(crate) fn dispatch(
         BuiltinFn::Sin => unary(args, f64::sin, Complex::sin),
         BuiltinFn::Cos => unary(args, f64::cos, Complex::cos),
         BuiltinFn::Tan => unary(args, f64::tan, Complex::tan),
-        BuiltinFn::Asin => unary_promote(args, f64::asin, Complex::asin),
-        BuiltinFn::Acos => unary_promote(args, f64::acos, Complex::acos),
+        BuiltinFn::Asin => unary_promote(args, f64::asin, complex::asin),
+        BuiltinFn::Acos => unary_promote(args, f64::acos, complex::acos),
         BuiltinFn::Atan => unary(args, f64::atan, Complex::atan),
 
         // Hyperbolic
@@ -187,7 +188,7 @@ fn atan2(y: NumericResult, x: NumericResult) -> Result<NumericResult, MathError>
     if square == Complex::new(0.0, 0.0) {
         return Err(MathError::SingularPoint { function: "atan2" });
     }
-    Ok(NumericResult::Complex(-i * ((x + i * y) / square.sqrt()).ln()).simplify())
+    Ok(NumericResult::Complex(-i * complex::div(x + i * y, complex::sqrt(square)).ln()).simplify())
 }
 
 /// A function that compares its two arguments. Complex numbers have no order.
@@ -211,7 +212,8 @@ fn log_with_base(val: NumericResult, base: NumericResult) -> NumericResult {
         (NumericResult::Real(v), NumericResult::Real(b)) if !(v < 0.0 || b < 0.0) => {
             NumericResult::Real(v.log(b))
         }
-        (v, b) => NumericResult::Complex(v.to_complex().ln() / b.to_complex().ln()).simplify(),
+        (v, b) => NumericResult::Complex(complex::div(v.to_complex().ln(), b.to_complex().ln()))
+            .simplify(),
     }
 }
 
