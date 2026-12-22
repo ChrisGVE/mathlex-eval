@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   does, instead of NaN.
 - `eval-cli` reports an array in `subst:` as an error. An empty one crashed the
   tool and a longer one silently used its first value. (#9)
+- `ffi::eval_with_iters` returns an error when the callbacks do not match the
+  iterator arguments one to one. A missing callback caused a panic. (#7)
 
 ## [0.2.1] - 2026-05-02
 

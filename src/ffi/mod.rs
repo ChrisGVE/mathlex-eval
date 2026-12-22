@@ -43,12 +43,26 @@ pub fn eval_with_json(expr: &CompiledExpr, args_json: &str) -> Result<EvalHandle
 }
 
 /// Evaluate with iterator arguments provided via callbacks.
+///
+/// `next_values[i]` feeds the argument `iter_arg_names[i]`, so both lists must
+/// have the same length.
 pub fn eval_with_iters(
     expr: &CompiledExpr,
     args_json: &str,
     iter_arg_names: Vec<String>,
-    mut next_values: Vec<Box<dyn FnMut() -> Option<f64>>>,
+    next_values: Vec<Box<dyn FnMut() -> Option<f64>>>,
 ) -> Result<EvalHandle, String> {
+    if let Some(name) = iter_arg_names.get(next_values.len()) {
+        return Err(format!("no callback for iterator argument '{name}'"));
+    }
+    if next_values.len() > iter_arg_names.len() {
+        return Err(format!(
+            "{} callbacks given for {} iterator arguments",
+            next_values.len(),
+            iter_arg_names.len()
+        ));
+    }
+
     let args_raw: HashMap<String, serde_json::Value> =
         serde_json::from_str(args_json).map_err(|e| format!("invalid args JSON: {e}"))?;
 
@@ -61,15 +75,9 @@ pub fn eval_with_iters(
     }
 
     // Add iterator-based args
-    for name in &iter_arg_names {
-        let callback = next_values.remove(0);
+    for (name, callback) in iter_arg_names.iter().zip(next_values) {
         let adapter = SwiftIterAdapter { callback };
-        args.insert(
-            // Safety: we need the string to live long enough. Since we consume args
-            // immediately in eval(), leaking is the simplest approach for FFI.
-            unsafe { &*(name.as_str() as *const str) },
-            EvalInput::Iter(Box::new(adapter)),
-        );
+        args.insert(name.as_str(), EvalInput::Iter(Box::new(adapter)));
     }
 
     crate::eval(expr, args).map_err(|e| e.to_string())
@@ -157,5 +165,61 @@ impl Iterator for SwiftIterAdapter {
 
     fn next(&mut self) -> Option<f64> {
         (self.callback)()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    type Callback = Box<dyn FnMut() -> Option<f64>>;
+
+    fn callback<const N: usize>(values: [f64; N]) -> Callback {
+        let mut values = values.into_iter();
+        Box::new(move || values.next())
+    }
+
+    fn compiled(text: &str) -> CompiledExpr {
+        crate::compile(&mathlex::parse(text).unwrap(), &HashMap::new()).unwrap()
+    }
+
+    #[test]
+    fn iters_are_matched_to_names_in_order() {
+        let handle = eval_with_iters(
+            &compiled("10*x + y"),
+            "{}",
+            vec!["x".into(), "y".into()],
+            vec![callback([1.0, 2.0]), callback([5.0])],
+        )
+        .unwrap();
+        let values: Vec<f64> = handle
+            .iter()
+            .map(|r| r.unwrap().to_f64().unwrap())
+            .collect();
+        assert_eq!(values, [15.0, 25.0]);
+    }
+
+    #[test]
+    fn missing_callback_is_an_error_naming_the_argument() {
+        let err = eval_with_iters(
+            &compiled("x + y"),
+            "{}",
+            vec!["x".into(), "y".into()],
+            vec![callback([1.0])],
+        )
+        .unwrap_err();
+        assert_eq!(err, "no callback for iterator argument 'y'");
+    }
+
+    #[test]
+    fn surplus_callback_is_an_error() {
+        let err = eval_with_iters(
+            &compiled("x"),
+            "{}",
+            vec!["x".into()],
+            vec![callback([1.0]), callback([2.0])],
+        )
+        .unwrap_err();
+        assert_eq!(err, "2 callbacks given for 1 iterator arguments");
     }
 }
