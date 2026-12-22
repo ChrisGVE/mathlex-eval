@@ -107,7 +107,7 @@ pub(crate) enum BuiltinFn {
     Ln,
     Log2,
     Log10,
-    /// log(base, value)
+    /// log(argument, base), the order mathlex produces
     Log,
     Sqrt,
     Cbrt,

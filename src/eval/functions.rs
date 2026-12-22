@@ -24,10 +24,11 @@ pub(crate) fn dispatch(kind: BuiltinFn, args: &[NumericResult]) -> NumericResult
         BuiltinFn::Ln => unary_promote(args, f64::ln, Complex::ln),
         BuiltinFn::Log2 => unary_promote(args, f64::log2, |c| c.ln() / 2.0_f64.ln()),
         BuiltinFn::Log10 => unary_promote(args, f64::log10, |c| c.ln() / 10.0_f64.ln()),
+        // Argument order is mathlex's: log(argument, base).
         BuiltinFn::Log => binary(
             args,
-            |base, val| val.log(base),
-            |base, val| val.ln() / base.ln(),
+            |val, base| val.log(base),
+            |val, base| val.ln() / base.ln(),
         ),
 
         // Power / root
@@ -311,8 +312,17 @@ mod tests {
 
     #[test]
     fn log_base_10() {
-        let r = dispatch(BuiltinFn::Log, &[real(10.0), real(100.0)]);
+        let r = dispatch(BuiltinFn::Log, &[real(100.0), real(10.0)]);
         assert_abs_diff_eq!(r.to_f64().unwrap(), 2.0, epsilon = 1e-12);
+    }
+
+    #[test]
+    fn log_complex_argument_real_base() {
+        // log_10(i) = ln(i) / ln(10) = i * (pi/2) / ln(10)
+        let r = dispatch(BuiltinFn::Log, &[complex(0.0, 1.0), real(10.0)]);
+        let c = r.to_complex();
+        assert_abs_diff_eq!(c.re, 0.0, epsilon = 1e-15);
+        assert_abs_diff_eq!(c.im, PI / 2.0 / 10.0_f64.ln(), epsilon = 1e-15);
     }
 
     #[test]

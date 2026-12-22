@@ -339,3 +339,44 @@ fn missing_argument_error() {
         "expected MissingArgument, got {err:?}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Logarithm with an explicit base, as mathlex parses it: log(argument, base)
+// ---------------------------------------------------------------------------
+
+fn eval_at(ast: &Expression, x: f64) -> f64 {
+    let compiled = compile(ast, &no_constants()).unwrap();
+    let args = HashMap::from([("x", EvalInput::Scalar(x))]);
+    eval(&compiled, args)
+        .unwrap()
+        .scalar()
+        .unwrap()
+        .to_f64()
+        .unwrap()
+}
+
+#[test]
+fn log_with_base_from_latex() {
+    let log2 = mathlex::parse_latex(r"\log_{2}(x)").unwrap();
+    assert_abs_diff_eq!(eval_at(&log2, 8.0), 3.0, epsilon = 1e-12);
+
+    let log10 = mathlex::parse_latex(r"\log_{10}(x)").unwrap();
+    assert_abs_diff_eq!(eval_at(&log10, 1000.0), 3.0, epsilon = 1e-12);
+}
+
+#[test]
+fn log_with_base_from_text() {
+    let ast = mathlex::parse("log(x, 2)").unwrap();
+    assert_abs_diff_eq!(eval_at(&ast, 8.0), 3.0, epsilon = 1e-12);
+}
+
+#[test]
+fn log_with_base_folds_constants_in_the_same_order() {
+    let ast = mathlex::parse_latex(r"\log_{2}(8)").unwrap();
+    let compiled = compile(&ast, &no_constants()).unwrap();
+    let r = eval(&compiled, HashMap::<&str, EvalInput>::new())
+        .unwrap()
+        .scalar()
+        .unwrap();
+    assert_abs_diff_eq!(r.to_f64().unwrap(), 3.0, epsilon = 1e-12);
+}
