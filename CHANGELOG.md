@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Division by a complex zero and modulo by zero return `DivisionByZero`, as
   division by a real zero does, instead of NaN. This applies to `compile` and to
   evaluation. (#4)
+- Deserializing a `CompiledExpr` checks argument counts, argument positions and
+  loop indices, and returns an error for damaged data. It used to panic during
+  evaluation. The serialized format is unchanged. (#6)
 
 ## [0.2.1] - 2026-05-02
 

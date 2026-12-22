@@ -3,7 +3,11 @@
 /// Opaque to callers — only inspectable via [`argument_names`](Self::argument_names)
 /// and [`is_complex`](Self::is_complex).
 #[derive(Debug, Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(try_from = "super::check::UncheckedExpr")
+)]
 pub struct CompiledExpr {
     pub(crate) root: CompiledNode,
     pub(crate) argument_names: Vec<String>,
