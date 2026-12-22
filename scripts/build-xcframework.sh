@@ -4,13 +4,11 @@ set -euo pipefail
 PROJECT_DIR=$(pwd)
 BUILD_DIR="$PROJECT_DIR/target/xcframework"
 FRAMEWORK_NAME="MathLexEval"
-SWIFT_TARGET_DIR="$PROJECT_DIR/Sources/MathLexEvalRust"
 LIB_NAME="libmathlex_eval"
 
 # Clean
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"
-mkdir -p "$SWIFT_TARGET_DIR"
 
 echo "Building Rust library for all Apple targets..."
 
@@ -21,22 +19,8 @@ cargo build --release --features "ffi,serde" --target x86_64-apple-ios
 cargo build --release --features "ffi,serde" --target aarch64-apple-darwin
 cargo build --release --features "ffi,serde" --target x86_64-apple-darwin
 
-# Copy generated Swift bindings to Swift package target
-echo "Copying generated Swift bindings to $SWIFT_TARGET_DIR"
-for file in "generated/mathlex-eval/mathlex-eval.swift" "generated/SwiftBridgeCore.swift"; do
-	if [ -f "$file" ]; then
-		cp "$file" "$SWIFT_TARGET_DIR/"
-		echo "  copied $(basename "$file")"
-	else
-		echo "ERROR: $file not found"
-		exit 1
-	fi
-done
-
-# Copy headers to bridge target
-echo "Copying headers to Sources/MathLexEvalBridge/include/"
-cp generated/SwiftBridgeCore.h Sources/MathLexEvalBridge/include/
-cp generated/mathlex-eval/mathlex-eval.h Sources/MathLexEvalBridge/include/
+echo "Copying the generated bindings into the Swift package"
+"$PROJECT_DIR/scripts/sync-swift-bindings.sh"
 
 # Create fat library for iOS Simulator (arm64 + x86_64)
 echo "Creating fat library for iOS Simulator..."

@@ -16,6 +16,7 @@ exclude = [
     "swift/",
     "Sources/",
     "scripts/",
+    "tests/swift/",
     "Package.swift",
     ".spi.yml",
     "docs/",

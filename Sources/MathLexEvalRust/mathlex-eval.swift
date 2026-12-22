@@ -1,14 +1,10 @@
-public func ffi_compile<GenericToRustStr: ToRustStr>(_ ast_json: GenericToRustStr, _ constants_json: GenericToRustStr) throws -> RustCompiledExpr {
-    return constants_json.toRustStr({ constants_jsonAsRustStr in
-        return ast_json.toRustStr({ ast_jsonAsRustStr in
-        try { let val = __swift_bridge__$ffi_compile(ast_jsonAsRustStr, constants_jsonAsRustStr); if val.is_ok { return RustCompiledExpr(ptr: val.ok_or_err!) } else { throw RustString(ptr: val.ok_or_err!) } }()
-    })
-    })
+import MathLexEvalBridge
+
+public func ffi_compile<GenericIntoRustString: IntoRustString>(_ ast_json: GenericIntoRustString, _ constants_json: GenericIntoRustString) throws -> RustCompiledExpr {
+    try { let val = __swift_bridge__$ffi_compile({ let rustString = ast_json.intoRustString(); rustString.isOwned = false; return rustString.ptr }(), { let rustString = constants_json.intoRustString(); rustString.isOwned = false; return rustString.ptr }()); if val.is_ok { return RustCompiledExpr(ptr: val.ok_or_err!) } else { throw RustString(ptr: val.ok_or_err!) } }()
 }
-public func ffi_eval_json<GenericToRustStr: ToRustStr>(_ expr: RustCompiledExprRef, _ args_json: GenericToRustStr) throws -> RustEvalHandle {
-    return args_json.toRustStr({ args_jsonAsRustStr in
-        try { let val = __swift_bridge__$ffi_eval_json(expr.ptr, args_jsonAsRustStr); if val.is_ok { return RustEvalHandle(ptr: val.ok_or_err!) } else { throw RustString(ptr: val.ok_or_err!) } }()
-    })
+public func ffi_eval_json<GenericIntoRustString: IntoRustString>(_ expr: RustCompiledExprRef, _ args_json: GenericIntoRustString) throws -> RustEvalHandle {
+    try { let val = __swift_bridge__$ffi_eval_json(expr.ptr, { let rustString = args_json.intoRustString(); rustString.isOwned = false; return rustString.ptr }()); if val.is_ok { return RustEvalHandle(ptr: val.ok_or_err!) } else { throw RustString(ptr: val.ok_or_err!) } }()
 }
 public func ffi_argument_names(_ expr: RustCompiledExprRef) -> RustVec<RustString> {
     RustVec(ptr: __swift_bridge__$ffi_argument_names(expr.ptr))

@@ -2,6 +2,10 @@
 //!
 //! These declarations generate the C headers and Swift bindings
 //! that allow Swift code to call into Rust.
+//!
+//! Text parameters are owned `String`s, not `&str`: for a function that returns
+//! a `Result`, swift-bridge wraps each `&str` in a non-throwing closure that
+//! throws, which Swift rejects.
 
 // swift-bridge macro generates identity casts that clippy flags
 #![allow(clippy::unnecessary_cast)]
@@ -12,11 +16,14 @@ mod ffi {
         type RustEvalHandle;
         type RustEvalIter;
 
-        fn ffi_compile(ast_json: &str, constants_json: &str) -> Result<RustCompiledExpr, String>;
+        fn ffi_compile(
+            ast_json: String,
+            constants_json: String,
+        ) -> Result<RustCompiledExpr, String>;
 
         fn ffi_eval_json(
             expr: &RustCompiledExpr,
-            args_json: &str,
+            args_json: String,
         ) -> Result<RustEvalHandle, String>;
 
         // CompiledExpr introspection
@@ -43,12 +50,12 @@ pub struct RustCompiledExpr(CompiledExpr);
 pub struct RustEvalHandle(Option<EvalHandle>);
 pub struct RustEvalIter(EvalIter);
 
-fn ffi_compile(ast_json: &str, constants_json: &str) -> Result<RustCompiledExpr, String> {
-    super::compile_from_json(ast_json, constants_json).map(RustCompiledExpr)
+fn ffi_compile(ast_json: String, constants_json: String) -> Result<RustCompiledExpr, String> {
+    super::compile_from_json(&ast_json, &constants_json).map(RustCompiledExpr)
 }
 
-fn ffi_eval_json(expr: &RustCompiledExpr, args_json: &str) -> Result<RustEvalHandle, String> {
-    super::eval_with_json(&expr.0, args_json).map(|h| RustEvalHandle(Some(h)))
+fn ffi_eval_json(expr: &RustCompiledExpr, args_json: String) -> Result<RustEvalHandle, String> {
+    super::eval_with_json(&expr.0, &args_json).map(|h| RustEvalHandle(Some(h)))
 }
 
 fn ffi_argument_names(expr: &RustCompiledExpr) -> Vec<String> {

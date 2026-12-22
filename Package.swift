@@ -45,5 +45,13 @@ let package = Package(
             dependencies: ["MathLexEvalRust"],
             path: "Sources/MathLexEval"
         ),
+
+        // Next to the Rust tests: "Tests" and "tests" are the same folder on
+        // a case-insensitive file system
+        .testTarget(
+            name: "MathLexEvalTests",
+            dependencies: ["MathLexEval"],
+            path: "tests/swift"
+        ),
     ]
 )

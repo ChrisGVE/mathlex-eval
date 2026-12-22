@@ -29,11 +29,10 @@ jobs:
         run: cargo build --release --features "ffi,serde"
 
       - name: Update generated Swift bridge files
-        run: |
-          cp generated/SwiftBridgeCore.h Sources/MathLexEvalBridge/include/
-          cp generated/mathlex-eval/mathlex-eval.h Sources/MathLexEvalBridge/include/
-          cp generated/SwiftBridgeCore.swift Sources/MathLexEvalRust/
-          cp generated/mathlex-eval/mathlex-eval.swift Sources/MathLexEvalRust/
+        run: ./scripts/sync-swift-bindings.sh
 
       - name: Build Swift package
         run: swift build
+
+      - name: Test Swift package
+        run: swift test

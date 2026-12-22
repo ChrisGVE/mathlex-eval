@@ -1,4 +1,5 @@
 import Foundation
+import MathLexEvalRust
 
 // MARK: - Result types
 
@@ -36,9 +37,27 @@ public enum MathEvalResult: Sendable, Codable {
         case Real, Complex
     }
 
+    /// Rust writes a complex number as the pair `[re, im]`.
     private struct ComplexValue: Codable {
         let re: Double
         let im: Double
+
+        init(re: Double, im: Double) {
+            self.re = re
+            self.im = im
+        }
+
+        init(from decoder: Decoder) throws {
+            var pair = try decoder.unkeyedContainer()
+            re = try pair.decode(Double.self)
+            im = try pair.decode(Double.self)
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var pair = encoder.unkeyedContainer()
+            try pair.encode(re)
+            try pair.encode(im)
+        }
     }
 
     public init(from decoder: Decoder) throws {
@@ -76,6 +95,15 @@ public struct MathEvalError: Error, LocalizedError, Sendable {
     init(_ message: String) {
         self.message = message
     }
+
+    /// Run a bridge call, turning the string Rust throws into a `MathEvalError`.
+    static func wrapping<T>(_ call: () throws -> T) throws -> T {
+        do {
+            return try call()
+        } catch let error as RustString {
+            throw MathEvalError(error.toString())
+        }
+    }
 }
 
 // MARK: - Compiled expression
@@ -94,14 +122,7 @@ public final class CompiledExpression: @unchecked Sendable {
 
     /// Names of free variables that must be provided at evaluation time.
     public var argumentNames: [String] {
-        let rustVec = ffi_argument_names(inner)
-        var result: [String] = []
-        for i in 0..<rustVec.len() {
-            if let s = rustVec.get(index: i) {
-                result.append(String(s))
-            }
-        }
-        return result
+        ffi_argument_names(inner).map { $0.as_str().toString() }
     }
 
     /// Whether the expression involves complex numbers.
@@ -125,14 +146,7 @@ public final class EvalHandle: @unchecked Sendable {
 
     /// Output shape. Empty for scalar, `[n]` for 1-D, `[n, m]` for 2-D.
     public var shape: [Int] {
-        let rustVec = ffi_shape(inner)
-        var result: [Int] = []
-        for i in 0..<rustVec.len() {
-            if let v = rustVec.get(index: i) {
-                result.append(Int(v))
-            }
-        }
-        return result
+        ffi_shape(inner).map { Int($0) }
     }
 
     /// Total number of output elements.
@@ -147,14 +161,14 @@ public final class EvalHandle: @unchecked Sendable {
 
     /// Consume as scalar result. Throws if output is not 0-d.
     public func scalar() throws -> MathEvalResult {
-        let json = try ffi_scalar_json(inner)
-        return try JSONDecoder().decode(MathEvalResult.self, from: Data(String(json).utf8))
+        let json = try MathEvalError.wrapping { try ffi_scalar_json(inner).toString() }
+        return try JSONDecoder().decode(MathEvalResult.self, from: Data(json.utf8))
     }
 
     /// Consume eagerly into array of results in row-major order.
     public func toArray() throws -> [MathEvalResult] {
-        let json = try ffi_to_array_json(inner)
-        return try JSONDecoder().decode([MathEvalResult].self, from: Data(String(json).utf8))
+        let json = try MathEvalError.wrapping { try ffi_to_array_json(inner).toString() }
+        return try JSONDecoder().decode([MathEvalResult].self, from: Data(json.utf8))
     }
 
     /// Consume lazily as a streaming iterator.
@@ -182,7 +196,7 @@ public final class EvalIterator: Sequence, IteratorProtocol, @unchecked Sendable
         guard let json = ffi_iter_next(inner) else {
             return nil
         }
-        let str = String(json)
+        let str = json.toString()
         // Error results come as {"error":"..."} from Rust
         if str.hasPrefix("{\"error\":") {
             let msg = str
@@ -246,11 +260,8 @@ public enum MathEvaluator {
             constantsJson = String(data: data, encoding: .utf8) ?? "{}"
         }
 
-        do {
-            let inner = try ffi_compile(json, constantsJson)
-            return CompiledExpression(inner)
-        } catch let error as RustString {
-            throw MathEvalError(String(error))
+        return try MathEvalError.wrapping {
+            CompiledExpression(try ffi_compile(json, constantsJson))
         }
     }
 
@@ -296,11 +307,8 @@ public enum MathEvaluator {
     ) throws -> EvalHandle {
         let argsJson = try encodeArgs(args)
 
-        do {
-            let inner = try ffi_eval_json(expr.inner, argsJson)
-            return EvalHandle(inner)
-        } catch let error as RustString {
-            throw MathEvalError(String(error))
+        return try MathEvalError.wrapping {
+            EvalHandle(try ffi_eval_json(expr.inner, argsJson))
         }
     }
 
