@@ -50,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   returns 0 or NaN. (#17)
 - `sqrt` of a complex number next to the negative real axis keeps its small real
   part accurate. (#19)
+- `min` and `max` return NaN when either argument is NaN, instead of the other
+  argument. See `docs/complex-numbers.md` for the practice this follows. (#15)
 - The factorial of a very large number returns infinity at once instead of looping
   for as long as the number is large.
 - The Swift package compiles again, and its tests run in CI. Complex results can

@@ -19,6 +19,22 @@ A complex number whose imaginary part is exactly zero counts as real.
 `atan2` has no value where `x² + y² = 0` with complex arguments, for example
 `atan2(2i, 2)`. This is a separate error.
 
+## NaN in `min` and `max`
+
+`min` and `max` return NaN when either argument is NaN, so an undefined value
+such as `ln(0) - ln(0)` stays visible in the result.
+
+| System | `max(NaN, 7)` |
+| --- | --- |
+| Julia, NumPy, R, JavaScript | NaN |
+| Maple | `undefined` "in most cases" |
+| SymPy | Error: "not comparable" |
+| MATLAB, Octave | 7. An option returns NaN instead. |
+| Python | NaN, but `max(7, NaN)` is 7: the result depends on the order |
+
+IEEE 754-2019 defines both behaviours under separate names. `maximum` returns
+NaN, and `maximumNumber` ignores it.
+
 ## Errors
 
 | Error | Meaning |
@@ -63,3 +79,13 @@ read.
   [round](https://numpy.org/doc/stable/reference/generated/numpy.round.html),
   [maximum](https://numpy.org/doc/stable/reference/generated/numpy.maximum.html)
 - Run: Python 3, Julia 1.13.5, SymPy 1.14.0, mpmath 1.3.0
+
+For NaN in `min` and `max`, checked on 2026-12-23:
+
+- Run: Python 3.15.3, Julia 1.13.5, Node.js 26.15.1, NumPy and SymPy
+- [R](https://stat.ethz.ch/R-manual/R-devel/library/base/html/Extremes.html),
+  [Maple](https://www.maplesoft.com/support/help/maple/view.aspx?path=max),
+  [MATLAB](https://www.mathworks.com/help/matlab/ref/double.max.html),
+  [Octave](https://docs.octave.org/latest/Utility-Functions.html)
+- IEEE 754-2019, as described in the C committee paper
+  [N2489](https://www9.open-std.org/jtc1/sc22/wg14/www/docs/n2489.pdf)

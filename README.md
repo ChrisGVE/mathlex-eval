@@ -103,7 +103,7 @@ sin, cos, tan, asin, acos, atan, atan2, sinh, cosh, tanh, exp, ln, log2, log10, 
 
 `log(x)` is the natural logarithm and `log(x, b)` the logarithm of `x` in base `b`, the argument order mathlex produces. `lg` is accepted for `log2`.
 
-`floor`, `ceil`, `round` and `atan2` accept complex numbers; `min`, `max`, `%` and `!` return an error for them. [Complex numbers](https://github.com/ChrisGVE/mathlex-eval/blob/main/docs/complex-numbers.md) explains each choice, with references.
+`floor`, `ceil`, `round` and `atan2` accept complex numbers; `min`, `max`, `%` and `!` return an error for them. [Complex numbers](https://github.com/ChrisGVE/mathlex-eval/blob/main/docs/complex-numbers.md) explains each choice, with references. `min` and `max` return NaN when either argument is NaN.
 
 ## Feature flags
 

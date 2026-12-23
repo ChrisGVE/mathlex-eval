@@ -411,3 +411,24 @@ fn factorial_at_the_limit_of_f64() {
     // Used to loop once per unit, which took hours
     assert_eq!(eval_at(&ast, 1e15), f64::INFINITY);
 }
+
+#[test]
+fn min_and_max_do_not_hide_an_undefined_argument() {
+    // ln(0) - ln(0) is -inf - -inf, which is NaN.
+    let zero = HashMap::from([("x", NumericResult::Real(0.0))]);
+    for text in ["max(ln(x) - ln(x), 7)", "min(7, ln(x) - ln(x))"] {
+        let ast = mathlex::parse(text).unwrap();
+
+        let compiled = compile(&ast, &HashMap::new()).unwrap();
+        let args = HashMap::from([("x", EvalInput::Scalar(0.0))]);
+        let evaluated = eval(&compiled, args).unwrap().scalar().unwrap();
+        assert!(
+            evaluated.to_f64().unwrap().is_nan(),
+            "{text}: {evaluated:?}"
+        );
+
+        let folded = compile(&ast, &zero).unwrap();
+        let folded = eval(&folded, HashMap::new()).unwrap().scalar().unwrap();
+        assert!(folded.to_f64().unwrap().is_nan(), "{text}: {folded:?}");
+    }
+}

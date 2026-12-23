@@ -192,12 +192,16 @@ fn atan2(y: NumericResult, x: NumericResult) -> Result<NumericResult, MathError>
 }
 
 /// A function that compares its two arguments. Complex numbers have no order.
+///
+/// The result is NaN when either argument is: `f64::min` and `f64::max` would
+/// return the other one and hide the undefined value.
 fn ordered(
     args: &[NumericResult],
     operation: &'static str,
     f: fn(f64, f64) -> f64,
 ) -> Result<NumericResult, MathError> {
     match (args[0].as_real(), args[1].as_real()) {
+        (Some(a), Some(b)) if a.is_nan() || b.is_nan() => Ok(NumericResult::Real(f64::NAN)),
         (Some(a), Some(b)) => Ok(NumericResult::Real(f(a, b))),
         _ => Err(MathError::ComplexNotSupported { operation }),
     }
@@ -524,6 +528,18 @@ mod tests {
                 super::dispatch(BuiltinFn::Atan2, &[y, real(2.0)]),
                 Err(MathError::SingularPoint { function: "atan2" })
             );
+        }
+    }
+
+    #[test]
+    fn min_and_max_return_nan_when_either_argument_is_nan() {
+        for kind in [BuiltinFn::Min, BuiltinFn::Max] {
+            for other in [7.0, f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+                for args in [[f64::NAN, other], [other, f64::NAN]] {
+                    let r = dispatch(kind, &args.map(real)).to_f64().unwrap();
+                    assert!(r.is_nan(), "{kind:?}{args:?} = {r}");
+                }
+            }
         }
     }
 
